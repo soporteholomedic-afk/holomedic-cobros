@@ -207,6 +207,16 @@ El proxy (`src/proxy.ts`) evalúa toda navegación a rutas internas con 4 result
 7. **No reescribas código que funciona si la tarea no lo pide**; propón la mejora aparte.
 8. **Al terminar, actualiza `docs/crm-catalogo.md`** si agregaste algo reutilizable.
 
+## Flujo por defecto de implementación
+
+Aplica **automáticamente a toda petición de cambio en el módulo CRM**, sin que el usuario lo pida. Si la petición es una pregunta o una revisión, no apliques este flujo ni modifiques archivos.
+
+1. **Antes de escribir código**, revisa `docs/crm-catalogo.md` y el código existente, y dile al usuario en pocas líneas qué vas a reusar y qué vas a crear nuevo.
+2. **Sigue la estructura de `docs/crm-feature-plantilla.md`**: una carpeta por feature con entrada pública `index.ts`, lógica pura en `application/`/`domain/`, efectos solo en los bordes (ruta y hook) y tests junto al código. El guardia `src/features/crm/__tests__/arquitectura.test.ts` debe seguir en verde.
+3. **Test primero** cuando haya un test ejecutable: observa el ROJO antes del cambio y el VERDE después.
+4. **Al terminar**, corre tests, lint y la verificación de duplicados y código sin usar (`pnpm check:hygiene`), y repórtale al usuario los resultados, incluyendo lo que falló o quedó pendiente.
+5. **Si agregaste algo reutilizable**, actualiza `docs/crm-catalogo.md`.
+
 ## External Workspace Permissions
 
 By explicit user instruction, this agent is permitted to read and write outside the default project root at the following paths:
