@@ -14,9 +14,9 @@
 
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const ROOT = process.cwd();
 const OUT_DIR = path.join(ROOT, 'temp', 'hygiene');
@@ -51,7 +51,7 @@ const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
 /** Roots jscpd scans, read from .jscpd.json so there is a single source of truth. */
 function scannedRoots() {
   const config = readJson(path.join(ROOT, '.jscpd.json'));
-  return config.path ?? ['src'];
+  return [].concat(config.path ?? ['src']);
 }
 
 /**
@@ -301,6 +301,19 @@ const updateBaseline = args.has('--update-baseline');
 const reportArg = process.argv.find((a) => a === '--write-report' || a.startsWith('--write-report='));
 const reportPath = reportArg ? (reportArg.includes('=') ? reportArg.split('=')[1] : process.argv[process.argv.indexOf(reportArg) + 1]) : null;
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+/**
+ * True only when this file is the program being run (not an import). Compares real
+ * paths so a symlinked or non-canonically-cased invocation on Windows still runs.
+ */
+export function isDirectExecution(argv1 = process.argv[1], moduleUrl = import.meta.url) {
+  if (!argv1) return false;
+  try {
+    return realpathSync(argv1) === fileURLToPath(moduleUrl);
+  } catch {
+    return false;
+  }
+}
+
+if (isDirectExecution()) {
   process.exit(main());
 }

@@ -1,7 +1,15 @@
 // Unit tests of the pure helpers behind `pnpm check:hygiene` (odd/tasks/herramientas-higiene.md, S2).
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { buildCloneKey, diffFindings, resolveScanned } from '../check-hygiene.mjs';
+import { buildCloneKey, diffFindings, isDirectExecution, resolveScanned } from '../check-hygiene.mjs';
+
+// vitest runs with cwd = project root; `import.meta.url` is not a file: URL under vite.
+const SCRIPT = path.resolve(process.cwd(), 'scripts', 'check-hygiene.mjs');
 
 const clone = (over = {}) => ({
   format: 'typescript',
@@ -40,5 +48,37 @@ describe('check-hygiene — diffFindings', () => {
   it('reports added and removed items', () => {
     expect(diffFindings(['a', 'b'], ['b', 'c'])).toEqual({ added: ['c'], removed: ['a'] });
     expect(diffFindings([], [])).toEqual({ added: [], removed: [] });
+  });
+});
+
+describe('check-hygiene — direct execution', () => {
+  it('recognizes the script itself and nothing else', () => {
+    expect(isDirectExecution(SCRIPT, pathToFileURL(SCRIPT).href)).toBe(true);
+    expect(isDirectExecution(SCRIPT, pathToFileURL(path.resolve(process.cwd(), 'package.json')).href)).toBe(false);
+    expect(isDirectExecution('/some/other/entry.mjs', pathToFileURL(SCRIPT).href)).toBe(false);
+    expect(isDirectExecution(undefined, pathToFileURL(SCRIPT).href)).toBe(false);
+    expect(isDirectExecution(SCRIPT, 'not a url')).toBe(false);
+  });
+
+  it('still runs main() when invoked through a symlink (no silent false green)', (ctx) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'check-hygiene-'));
+    const link = path.join(dir, 'linked-check-hygiene.mjs');
+    try {
+      symlinkSync(SCRIPT, link, 'file');
+    } catch (error) {
+      rmSync(dir, { recursive: true, force: true });
+      ctx.skip(`symlinks not permitted here: ${error.code ?? error.message}`);
+      return;
+    }
+    try {
+      const res = spawnSync(process.execPath, [link, '--no-knip', '--no-jscpd'], {
+        cwd: path.resolve(SCRIPT, '..', '..'),
+        encoding: 'utf8',
+      });
+      expect(res.status).toBe(0);
+      expect(res.stdout).toContain('Hygiene check');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
