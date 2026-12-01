@@ -53,6 +53,28 @@
 - Aim for coverage on utilities and custom hooks; UI tests for critical user flows
 - In `sdd-apply` mode, run tests only on modified or affected files; global testing is strictly reserved for `sdd-verify` mode. Running global tests in `sdd-apply` mode is strictly forbidden.
 
+## Code Hygiene — verificación obligatoria antes de cerrar cualquier tarea
+
+Antes de dar por cerrada cualquier tarea (y antes de cada commit), correr:
+
+```powershell
+pnpm check:hygiene
+```
+
+Ejecuta dos herramientas y compara sus hallazgos con la línea base `docs/hygiene-baseline.json`:
+
+- **knip** (`knip.json`): archivos, exports, tipos y dependencias sin usar. Entries: app router de Next 16, `src/proxy.ts`, configs, tests de Vitest, ESLint.
+- **jscpd** (`.jscpd.json`): código duplicado en `src` y `scripts` (≥ 50 tokens / 5 líneas; `__tests__/**` y `*.test.*` excluidos).
+
+Reglas:
+
+1. **Exit 0** = sin hallazgos nuevos. **Exit 1** = hay hallazgos **nuevos** respecto de la línea base: corregirlos antes de cerrar (export innecesario → dejar de exportarlo; código duplicado → reutilizar o extender lo existente, buscando primero en `docs/crm-catalogo.md`). No se commitea con el comando en rojo.
+2. La deuda **preexistente** (reporte inicial en `docs/hygiene-reporte-inicial.md`) no se corrige de paso: solo si la tarea lo pide (regla 7 de «Arquitectura CRM»); se propone aparte.
+3. `pnpm check:hygiene --update-baseline` solo cuando el comando reporta hallazgos *resolved* (o con una justificación explícita en el commit). Nunca para silenciar un hallazgo nuevo.
+4. Reportes crudos en `temp/hygiene/` (gitignored). Reporte markdown regenerable con `pnpm check:hygiene --write-report docs/hygiene-reporte-inicial.md`.
+5. Ante un falso positivo (binario lanzado desde un script, fixture de test), documentarlo en `knip.json` (`ignoreDependencies` / `ignore`) o `.jscpd.json` (`ignore`); no desactivar la categoría.
+6. En Windows correrlo desde un checkout local con `pnpm check:hygiene` (no con `node scripts/…` desde otro directorio ni desde la ruta UNC del share: cmd.exe no soporta cwd UNC). La línea base es portable entre Linux y Windows: la identidad de cada clon no depende de los saltos de línea.
+
 ## Style & Formatting
 
 - Follow the existing ESLint config (`eslint.config.mjs`) — no disabling rules without a comment explaining why
