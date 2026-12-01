@@ -9,12 +9,14 @@
 //   pnpm check:hygiene --write-report docs/hygiene-reporte-inicial.md   # markdown report of this run
 //   pnpm check:hygiene --no-knip | --no-jscpd
 //
-// Raw reports are written to temp/hygiene/ (gitignored).
+// Raw reports are written to temp/hygiene/ (gitignored). The pure helpers are
+// exported for scripts/__tests__/check-hygiene.test.mjs.
 
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const ROOT = process.cwd();
 const OUT_DIR = path.join(ROOT, 'temp', 'hygiene');
@@ -41,15 +43,49 @@ const KNIP_CATEGORIES = [
   'classMembers',
 ];
 const MAX_LISTED = 25;
-
-const args = new Set(process.argv.slice(2));
-const runKnip = !args.has('--no-knip');
-const runJscpd = !args.has('--no-jscpd');
-const updateBaseline = args.has('--update-baseline');
-const reportArg = process.argv.find((a) => a === '--write-report' || a.startsWith('--write-report='));
-const reportPath = reportArg ? (reportArg.includes('=') ? reportArg.split('=')[1] : process.argv[process.argv.indexOf(reportArg) + 1]) : null;
-
 const WINDOWS = process.platform === 'win32';
+
+const rel = (p) => path.relative(ROOT, p).split(path.sep).join('/');
+const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
+
+/** Roots jscpd scans, read from .jscpd.json so there is a single source of truth. */
+function scannedRoots() {
+  const config = readJson(path.join(ROOT, '.jscpd.json'));
+  return config.path ?? ['src'];
+}
+
+/**
+ * jscpd reports file names relative to each scanned root (not to the repo), so a
+ * clone between `src/app/x.ts` and `src/app/y.ts` comes as `app/x.ts`. Resolve the
+ * name against the configured roots so keys and reports are repo-relative and two
+ * homonymous files under different roots cannot collide.
+ */
+export function resolveScanned(name, roots = scannedRoots()) {
+  const normalized = String(name).split(path.sep).join('/');
+  for (const root of roots) {
+    if (existsSync(path.join(ROOT, root, normalized))) return `${root}/${normalized}`;
+  }
+  return normalized;
+}
+
+/** Stable identity of a jscpd clone: format + both files + hash of the fragment (no line numbers). */
+export function buildCloneKey(d, roots) {
+  const a = resolveScanned(d.firstFile.name, roots);
+  const b = resolveScanned(d.secondFile.name, roots);
+  const [f1, f2] = [a, b].sort();
+  const hash = createHash('sha1').update(d.fragment).digest('hex').slice(0, 12);
+  return { key: `${d.format}|${f1}|${f2}|${hash}`, lines: d.lines, format: d.format, a, b };
+}
+
+/** Added / removed items between two sorted lists (strings). */
+export function diffFindings(before = [], after = []) {
+  const b = new Set(before);
+  const a = new Set(after);
+  return {
+    added: after.filter((x) => !b.has(x)),
+    removed: before.filter((x) => !a.has(x)),
+  };
+}
 
 function run(cmd, cmdArgs, { captureFile } = {}) {
   const res = spawnSync(cmd, cmdArgs, { cwd: ROOT, encoding: 'utf8', shell: WINDOWS, maxBuffer: 64 * 1024 * 1024 });
@@ -59,9 +95,6 @@ function run(cmd, cmdArgs, { captureFile } = {}) {
   return { code: res.status ?? 1, out };
 }
 
-const rel = (p) => path.relative(ROOT, p).split(path.sep).join('/');
-const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
-
 // --- knip -----------------------------------------------------------------------------------
 function collectKnip() {
   const human = run('knip', [], { captureFile: KNIP_TXT });
@@ -69,7 +102,9 @@ function collectKnip() {
     console.error(`knip: configuration error\n${human.out}`);
     process.exit(2);
   }
-  run('knip', ['--reporter', 'json', '--output-file', KNIP_JSON]);
+  // With `shell: true` (Windows) Node joins the arguments with spaces: quote the path.
+  const outputFile = WINDOWS ? `json="${KNIP_JSON}"` : `json=${KNIP_JSON}`;
+  run('knip', ['--reporter', 'json', '--output-file', outputFile]);
   const report = readJson(KNIP_JSON);
   const current = Object.fromEntries(KNIP_CATEGORIES.map((c) => [c, []]));
   for (const issue of report.issues ?? []) {
@@ -89,16 +124,10 @@ function collectJscpd() {
   run('jscpd', [], { captureFile: JSCPD_TXT });
   const report = readJson(JSCPD_JSON);
   const total = report.statistics.total;
-  const clones = (report.duplicates ?? []).map((d) => {
-    const a = rel(path.join(ROOT, d.firstFile.name));
-    const b = rel(path.join(ROOT, d.secondFile.name));
-    const [f1, f2] = [a, b].sort();
-    const hash = createHash('sha1').update(d.fragment).digest('hex').slice(0, 12);
-    return { key: `${d.format}|${f1}|${f2}|${hash}`, lines: d.lines, format: d.format, a, b };
-  });
+  const cloneDetails = (report.duplicates ?? []).map((d) => buildCloneKey(d));
   return {
-    clones: clones.map((c) => c.key).sort(),
-    cloneDetails: clones,
+    clones: cloneDetails.map((c) => c.key).sort(),
+    cloneDetails,
     duplicatedLines: total.duplicatedLines,
     percentage: Number(total.percentage.toFixed(2)),
     sources: total.sources,
@@ -169,10 +198,15 @@ function renderReport(current, knip, jscpd) {
   return out.join('\n');
 }
 
+// --- main -----------------------------------------------------------------------------------
 function main() {
   mkdirSync(OUT_DIR, { recursive: true });
   if (reportPath && !runKnip) {
     console.error('--write-report needs knip on (the report embeds the knip text output)');
+    process.exit(2);
+  }
+  if (updateBaseline && (!runKnip || !runJscpd)) {
+    console.error('--update-baseline needs both tools on: a partial baseline would flag everything as new on the next full run');
     process.exit(2);
   }
   console.log(`Hygiene check — knip: ${runKnip ? 'on' : 'off'}, jscpd: ${runJscpd ? 'on' : 'off'}`);
@@ -222,22 +256,22 @@ function main() {
   const improvements = [];
   if (knip) {
     for (const category of KNIP_CATEGORIES) {
-      const before = new Set(baseline.knip?.[category] ?? []);
-      const after = new Set(knip[category]);
-      for (const item of after) if (!before.has(item)) regressions.push(`knip ${category}: ${item}`);
-      for (const item of before) if (!after.has(item)) improvements.push(`knip ${category}: ${item}`);
+      const { added, removed } = diffFindings(baseline.knip?.[category] ?? [], knip[category]);
+      regressions.push(...added.map((item) => `knip ${category}: ${item}`));
+      improvements.push(...removed.map((item) => `knip ${category}: ${item}`));
     }
   }
   if (jscpd) {
-    const before = new Set(baseline.jscpd?.clones ?? []);
-    for (const key of jscpd.clones) if (!before.has(key)) regressions.push(`jscpd clone: ${key}`);
-    for (const key of before) if (!jscpd.clones.includes(key)) improvements.push(`jscpd clone: ${key}`);
+    const { added, removed } = diffFindings(baseline.jscpd?.clones ?? [], jscpd.clones);
+    regressions.push(...added.map((key) => `jscpd clone: ${key}`));
+    improvements.push(...removed.map((key) => `jscpd clone: ${key}`));
   }
 
   console.log(`\nCurrent findings (baseline ${rel(BASELINE_FILE)} @ ${baseline.base}):`);
   console.log(summary.join('\n'));
   if (jscpd && baseline.jscpd) {
-    console.log(`  jscpd duplicated lines delta   ${jscpd.duplicatedLines - baseline.jscpd.duplicatedLines >= 0 ? '+' : ''}${jscpd.duplicatedLines - baseline.jscpd.duplicatedLines}`);
+    const delta = jscpd.duplicatedLines - baseline.jscpd.duplicatedLines;
+    console.log(`  jscpd duplicated lines delta   ${delta >= 0 ? '+' : ''}${delta}`);
   }
   console.log(`\nNew findings: ${regressions.length} · resolved since baseline: ${improvements.length}`);
   if (improvements.length) {
@@ -260,4 +294,13 @@ function main() {
   return 0;
 }
 
-process.exit(main());
+const args = new Set(process.argv.slice(2));
+const runKnip = !args.has('--no-knip');
+const runJscpd = !args.has('--no-jscpd');
+const updateBaseline = args.has('--update-baseline');
+const reportArg = process.argv.find((a) => a === '--write-report' || a.startsWith('--write-report='));
+const reportPath = reportArg ? (reportArg.includes('=') ? reportArg.split('=')[1] : process.argv[process.argv.indexOf(reportArg) + 1]) : null;
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exit(main());
+}

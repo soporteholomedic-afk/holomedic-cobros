@@ -13,8 +13,7 @@
     "jscpd"
   ],
   "ignore": [
-    "**/__fixtures__/**",
-    "**/__mocks__/**"
+    "**/__fixtures__/**"
   ],
   "next": {
     "entry": ["src/proxy.ts", "next.config.ts"]
