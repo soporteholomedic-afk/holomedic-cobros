@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 
-import type { Interaccion } from '../../domain/entities';
+import type { Interaccion } from '@/features/crm/domain/entities';
 
 export type EstadoHistorial =
   | { estado: 'cargando' }

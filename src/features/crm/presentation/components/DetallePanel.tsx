@@ -7,7 +7,7 @@ import { ESTADOS_ATENCION, ESTADO_ATENCION_LABELS, type EstadoAtencion } from '.
 import { RELACION_LABELS, type Empresa, type Oportunidad, type Relacion } from '../../domain/entities';
 import { ALERTA, BOTON_PRIMARIO, BOTON_SECUNDARIO } from './crmUi';
 import type { ResultadoRuc } from './RucFaltante';
-import { useHistorial } from './useHistorial';
+import { useHistorial } from '@/features/crm/historial';
 import { DetalleForm } from './DetalleForm';
 import { DetalleVista } from './DetalleVista';
 import {

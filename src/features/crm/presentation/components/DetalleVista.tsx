@@ -10,9 +10,8 @@ import {
 } from '../../domain/entities';
 import { MEDIO_ESTILO, colorDeSector, lineasDeMotivo, ETAPA_PUNTO } from './crmUi';
 import { faltaRuc } from './etiquetas';
-import { HistorialContactos, fechaDeHistorial } from './HistorialContactos';
+import { HistorialContactos, fechaDeHistorial, type EstadoHistorial } from '@/features/crm/historial';
 import { RucFaltante, type ResultadoRuc } from './RucFaltante';
-import type { EstadoHistorial } from './useHistorial';
 
 interface Props {
   empresa: Empresa;
