@@ -1,0 +1,12 @@
+{
+  "minTokens": 50,
+  "minLines": 5,
+  "mode": "mild",
+  "format": ["typescript", "tsx", "javascript", "jsx"],
+  "path": ["src", "scripts"],
+  "ignore": ["**/__tests__/**", "**/*.test.*", "**/*.spec.*", "**/*.d.ts"],
+  "gitignore": true,
+  "skipLocal": false,
+  "reporters": ["console", "json"],
+  "output": "./temp/hygiene/jscpd"
+}

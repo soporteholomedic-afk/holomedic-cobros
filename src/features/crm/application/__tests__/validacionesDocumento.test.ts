@@ -14,7 +14,7 @@ import type { IAtencionesServicio } from '../../domain/ports';
 import { ConsultarAtencionUseCase } from '../consultarAtencion';
 import { CrearEmpresaUseCase } from '../crearEmpresa';
 import { CrearOportunidadUseCase, type CrearOportunidadDatos } from '../crearOportunidad';
-import { ListarHistorialUseCase } from '../listarHistorial';
+import { ListarHistorialUseCase } from '@/features/crm/historial';
 import { ListarOportunidadesUseCase } from '../listarOportunidades';
 import { MoverOportunidadUseCase, type MoverExtras } from '../moverOportunidad';
 import { RegistrarActividadUseCase, type RegistrarActividadDatos } from '../registrarActividad';

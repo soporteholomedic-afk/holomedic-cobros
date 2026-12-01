@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { UMBRAL_INTENTOS } from '../../domain/entities';
 import { DatosEmpresaInvalidosError, OportunidadNotFoundError } from '../../domain/errors';
-import { ListarHistorialUseCase } from '../listarHistorial';
 import { ResolverSugerenciaUseCase } from '../resolverSugerencia';
 import { NOW, empresa, foto, makeFakeRepo, oportunidad, type FakeRepo } from './fakeRepo';
 
@@ -91,30 +90,5 @@ describe('ResolverSugerenciaUseCase — only while the suggestion shows', () => 
     await expect(uc(repo).execute('o-1', 'borrar')).rejects.toThrow('Elige qué hacer con la sugerencia.');
     await expect(uc(repo).execute('nope', 'perder')).rejects.toBeInstanceOf(OportunidadNotFoundError);
     expect(repo.escrituras).toBe(0);
-  });
-});
-
-describe('ListarHistorialUseCase — historial con idOportunidad', () => {
-  const fila = (id: number, idEmpresa = 'e-1', idOportunidad: string | null = null) => ({
-    idInteraccion: id, idEmpresa, idOportunidad, fecha: NOW, idUsuario: 'u-1', nombreUsuario: 'Scott',
-    direccion: 'saliente' as const, medio: 'llamada' as const, medioOtro: null,
-    resultado: 'conversamos' as const, resumen: `r${id}`,
-  });
-
-  it('returns the history of the empresa, newest first, carrying the linked oportunidad', async () => {
-    const repo = makeFakeRepo(
-      [empresa(), empresa({ idEmpresa: 'e-2', ruc: '20600000001' })],
-      [fila(1, 'e-1', 'o-1'), fila(3, 'e-1'), fila(2, 'e-1', 'o-2'), fila(9, 'e-2')],
-    );
-    const lista = await new ListarHistorialUseCase(repo.empresaRepo).execute('e-1');
-    expect(lista.map((i) => [i.idInteraccion, i.idOportunidad])).toEqual([[3, null], [2, 'o-2'], [1, 'o-1']]);
-  });
-
-  it('returns an empty list for an empresa without history', async () => {
-    expect(await new ListarHistorialUseCase(makeFakeRepo([empresa()]).empresaRepo).execute('e-1')).toEqual([]);
-  });
-
-  it('throws EmpresaNotFoundError for an unknown empresa', async () => {
-    await expect(new ListarHistorialUseCase(makeFakeRepo().empresaRepo).execute('nope')).rejects.toThrow(/Empresa not found/);
   });
 });

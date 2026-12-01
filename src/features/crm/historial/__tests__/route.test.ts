@@ -6,12 +6,12 @@ import {
   makeMockRepo,
   routeContext,
   sinCrmSession,
-} from '../../../../_lib/__tests__/fixtures';
+} from '@/app/api/crm/_lib/__tests__/fixtures';
 
 const mockGetSession = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/auth', () => ({ getSession: mockGetSession }));
 
-import { GET } from '../route';
+import { GET } from '@/app/api/crm/empresas/[id]/historial/route';
 
 const req = new Request('http://localhost/api/crm/empresas/e-1/historial');
 const fila = (id: number, idOportunidad: string | null = null) => ({

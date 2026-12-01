@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getCrmDb } from '@/features/crm/infrastructure/getCrmDb';
-import { ListarHistorialUseCase } from '@/features/crm/application/listarHistorial';
+import { ListarHistorialUseCase } from '@/features/crm/historial';
 import { errorDeCrm, exigirCrm } from '../../../_lib/http';
 
 /** Contact history of an empresa, newest first. */

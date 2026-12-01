@@ -53,6 +53,28 @@
 - Aim for coverage on utilities and custom hooks; UI tests for critical user flows
 - In `sdd-apply` mode, run tests only on modified or affected files; global testing is strictly reserved for `sdd-verify` mode. Running global tests in `sdd-apply` mode is strictly forbidden.
 
+## Code Hygiene — verificación obligatoria antes de cerrar cualquier tarea
+
+Antes de dar por cerrada cualquier tarea (y antes de cada commit), correr:
+
+```powershell
+pnpm check:hygiene
+```
+
+Ejecuta dos herramientas y compara sus hallazgos con la línea base `docs/hygiene-baseline.json`:
+
+- **knip** (`knip.json`): archivos, exports, tipos y dependencias sin usar. Entries: app router de Next 16, `src/proxy.ts`, configs, tests de Vitest, ESLint.
+- **jscpd** (`.jscpd.json`): código duplicado en `src` y `scripts` (≥ 50 tokens / 5 líneas; `__tests__/**` y `*.test.*` excluidos).
+
+Reglas:
+
+1. **Exit 0** = sin hallazgos nuevos. **Exit 1** = hay hallazgos **nuevos** respecto de la línea base: corregirlos antes de cerrar (export innecesario → dejar de exportarlo; código duplicado → reutilizar o extender lo existente, buscando primero en `docs/crm-catalogo.md`). No se commitea con el comando en rojo.
+2. La deuda **preexistente** (reporte inicial en `docs/hygiene-reporte-inicial.md`) no se corrige de paso: solo si la tarea lo pide (regla 7 de «Arquitectura CRM»); se propone aparte.
+3. `pnpm check:hygiene --update-baseline` solo cuando el comando reporta hallazgos *resolved* (o con una justificación explícita en el commit). Nunca para silenciar un hallazgo nuevo.
+4. Reportes crudos en `temp/hygiene/` (gitignored). Reporte markdown regenerable con `pnpm check:hygiene --write-report docs/hygiene-reporte-inicial.md`.
+5. Ante un falso positivo (binario lanzado desde un script, fixture de test), documentarlo en `knip.json` (`ignoreDependencies` / `ignore`) o `.jscpd.json` (`ignore`); no desactivar la categoría.
+6. En Windows correrlo desde un checkout local con `pnpm check:hygiene` (no con `node scripts/…` desde otro directorio ni desde la ruta UNC del share: cmd.exe no soporta cwd UNC). La línea base es portable entre Linux y Windows: la identidad de cada clon no depende de los saltos de línea.
+
 ## Style & Formatting
 
 - Follow the existing ESLint config (`eslint.config.mjs`) — no disabling rules without a comment explaining why
@@ -173,6 +195,27 @@ El proxy (`src/proxy.ts`) evalúa toda navegación a rutas internas con 4 result
 | Logueado, ruta de solo sesión (`RUTAS_SOLO_SESION`), sin permiso requerido | Pasa directo (`NextResponse.next()`) |
 | No logueado | Redirige a `/auth/login?redirect=<ruta>` (APIs: 401 JSON) |
 | Logueado pero sin permiso | Redirige a `/auth/denegado?permiso=<permiso>&label=<label>&ruta=<ruta>` (APIs: 403 JSON) |
+
+## Arquitectura CRM
+
+1. **Organización por funcionalidad**: cada feature en su carpeta con UI, lógica, datos y tests juntos.
+2. **La lógica de negocio va en funciones puras** sin dependencias de framework, base de datos ni red; los efectos van en el borde.
+3. **Antes de crear cualquier componente, función o tipo**, busca en `docs/crm-catalogo.md` y en el código; si existe algo similar, reúsalo o extiéndelo.
+4. **Regla de tres**: no crees abstracciones compartidas hasta la tercera repetición.
+5. **Una feature no importa internos de otra**; solo usa lo público o lo compartido.
+6. **Todo cambio de lógica lleva test primero.**
+7. **No reescribas código que funciona si la tarea no lo pide**; propón la mejora aparte.
+8. **Al terminar, actualiza `docs/crm-catalogo.md`** si agregaste algo reutilizable.
+
+## Flujo por defecto de implementación
+
+Aplica **automáticamente a toda petición de cambio en el módulo CRM**, sin que el usuario lo pida. Si la petición es una pregunta o una revisión, no apliques este flujo ni modifiques archivos.
+
+1. **Antes de escribir código**, revisa `docs/crm-catalogo.md` y el código existente, y dile al usuario en pocas líneas qué vas a reusar y qué vas a crear nuevo.
+2. **Sigue la estructura de `docs/crm-feature-plantilla.md`**: una carpeta por feature con entrada pública `index.ts`, lógica pura en `application/`/`domain/`, efectos solo en los bordes (ruta y hook) y tests junto al código. El guardia `src/features/crm/__tests__/arquitectura.test.ts` debe seguir en verde.
+3. **Test primero** cuando haya un test ejecutable: observa el ROJO antes del cambio y el VERDE después.
+4. **Al terminar**, corre tests, lint y la verificación de duplicados y código sin usar (`pnpm check:hygiene`), y repórtale al usuario los resultados, incluyendo lo que falló o quedó pendiente.
+5. **Si agregaste algo reutilizable**, actualiza `docs/crm-catalogo.md`.
 
 ## External Workspace Permissions
 

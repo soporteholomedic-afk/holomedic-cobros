@@ -2,9 +2,10 @@
 
 import { ArrowDownLeft, ArrowUpRight } from 'lucide-react';
 
-import { MEDIO_LABELS, type Interaccion, type Oportunidad, type Resultado } from '../../domain/entities';
-import { MEDIO_ESTILO } from './crmUi';
-import { diasEntre, formatoCorto, hoyEnZona } from './fechas';
+import { MEDIO_LABELS, type Interaccion, type Oportunidad, type Resultado } from '@/features/crm/domain/entities';
+import { MEDIO_ESTILO } from '@/features/crm/presentation/components/crmUi';
+import { diasEntre, formatoCorto, hoyEnZona } from '@/features/crm/presentation/components/fechas';
+
 import type { EstadoHistorial } from './useHistorial';
 
 interface Props {

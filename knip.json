@@ -1,0 +1,29 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "scripts/*.{mjs,mts,ts}",
+    "scripts/__tests__/**/*.{test,spec}.{mjs,ts}"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx,mts,css}",
+    "scripts/**/*.{ts,mts,mjs}"
+  ],
+  "paths": { "@/*": ["./src/*"] },
+  "ignoreDependencies": [
+    "jscpd"
+  ],
+  "ignore": [
+    "**/__fixtures__/**"
+  ],
+  "next": {
+    "entry": ["src/proxy.ts", "next.config.ts"]
+  },
+  "vitest": {
+    "entry": [
+      "src/**/__tests__/**/*.{test,spec}.{ts,tsx}",
+      "src/**/*.test.{ts,tsx}"
+    ],
+    "config": ["vitest.config.ts"]
+  },
+  "eslint": { "config": ["eslint.config.mjs"] }
+}
