@@ -11,7 +11,8 @@ import { describe, expect, it } from 'vitest';
  *  Rule 5 — nobody imports a feature's internals; only its public entry.
  */
 
-const CRM = path.resolve(process.cwd(), 'src', 'features', 'crm');
+const SRC = path.resolve(process.cwd(), 'src');
+const CRM = path.join(SRC, 'features', 'crm');
 const CAPAS = ['application', 'domain', 'infrastructure', 'presentation'] as const;
 const ES_TEST = /\.test\.(ts|tsx|mjs)$/;
 const ES_FUENTE = /\.(ts|tsx)$/;
@@ -45,15 +46,15 @@ function especificadores(archivo: string): string[] {
   return specs;
 }
 
-/** Absolute path a specifier points at (`@/` alias or relative, folder → its index.ts); packages are returned as is. */
-function resolver(desde: string, spec: string): string {
-  if (spec.startsWith('@/')) return conIndex(path.resolve(process.cwd(), 'src', spec.slice(2)));
-  if (spec.startsWith('.')) return conIndex(path.resolve(path.dirname(desde), spec));
-  return spec;
-}
-
 function conIndex(ruta: string): string {
   return esDirectorio(ruta) ? path.join(ruta, 'index.ts') : ruta;
+}
+
+/** Absolute path a specifier points at (`@/` alias or relative, folder → its index.ts); packages are returned as is. */
+function resolver(desde: string, spec: string): string {
+  if (spec.startsWith('@/')) return conIndex(path.resolve(SRC, spec.slice(2)));
+  if (spec.startsWith('.')) return conIndex(path.resolve(path.dirname(desde), spec));
+  return spec;
 }
 
 function dentroDe(archivo: string, carpeta: string): boolean {
@@ -78,11 +79,11 @@ describe('Arquitectura CRM — reglas aplicadas a cada carpeta de feature', () =
     const codigo = archivos.filter((a) => !ES_TEST.test(a) && !a.includes(`${path.sep}__tests__${path.sep}`));
 
     describe(nombre, () => {
-      it('regla 1: UI, lógica y datos en subcarpetas de capa, tests junto al código, nada suelto en la raíz', () => {
+      it('regla 1: lógica (application) y datos (domain) siempre; UI o adaptador según corresponda; tests junto al código; nada suelto en la raíz', () => {
         const sueltos = codigo.filter((a) => path.dirname(a) === raiz && path.basename(a) !== 'index.ts');
         expect(sueltos).toEqual([]);
         const capasPresentes = CAPAS.filter((capa) => esDirectorio(path.join(raiz, capa)));
-        expect(capasPresentes.length).toBeGreaterThan(0);
+        expect(capasPresentes).toEqual(expect.arrayContaining(['application', 'domain']));
         expect(pruebas.length).toBeGreaterThan(0);
         expect(pruebas.every((p) => p.includes(`${path.sep}__tests__${path.sep}`))).toBe(true);
       });
@@ -105,22 +106,22 @@ describe('Arquitectura CRM — reglas aplicadas a cada carpeta de feature', () =
           expect(readFileSync(archivo, 'utf8')).not.toMatch(/\bfetch\(/);
         }
       });
-
-      it('regla 5: solo se importa la entrada pública (index.ts) de una feature, nunca sus internos', () => {
-        const invasiones = archivos
-          .flatMap((archivo) =>
-            especificadores(archivo).map((spec) => ({ archivo, spec, destino: resolver(archivo, spec) })),
-          )
-          .filter(({ destino }) => typeof destino === 'string' && destino.startsWith(path.sep))
-          .filter(({ archivo, destino }) => {
-            const objetivo = featureDe(destino);
-            if (!objetivo) return false;
-            if (objetivo === featureDe(archivo)) return false; // own folder
-            return destino !== path.join(CRM, objetivo, 'index.ts');
-          })
-          .map(({ archivo, spec }) => `${path.relative(process.cwd(), archivo)} → ${spec}`);
-        expect(invasiones).toEqual([]);
-      });
     });
   }
+
+  it('regla 5: desde cualquier punto de src solo se importa la entrada pública (index.ts) de una feature, nunca sus internos', () => {
+    // Every source file of the app is scanned: the consumers rule 5 names (routes,
+    // other features, shared code) live OUTSIDE the feature folder.
+    const invasiones = fuentes(SRC)
+      .flatMap((archivo) => especificadores(archivo).map((spec) => ({ archivo, spec, destino: resolver(archivo, spec) })))
+      .filter(({ destino }) => path.isAbsolute(destino))
+      .filter(({ archivo, destino }) => {
+        const objetivo = featureDe(destino);
+        if (!objetivo) return false;
+        if (objetivo === featureDe(archivo)) return false; // own folder
+        return destino !== path.join(CRM, objetivo, 'index.ts');
+      })
+      .map(({ archivo, spec }) => `${path.relative(process.cwd(), archivo)} → ${spec}`);
+    expect(invasiones).toEqual([]);
+  });
 });

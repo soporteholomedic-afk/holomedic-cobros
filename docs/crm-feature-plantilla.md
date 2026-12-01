@@ -59,11 +59,11 @@ La ruta (`route.ts`, 22 líneas) hace los cuatro efectos y nada más: sessión c
 
 | Regla (`AGENTS.md`) | Decisión en `historial` | Cómo se comprueba |
 |---|---|---|
-| 1. Una carpeta por feature con UI, lógica, datos y tests | Árbol de arriba; nada suelto en la raíz salvo `index.ts` | `arquitectura.test.ts` › «regla 1» |
+| 1. Una carpeta por feature con UI, lógica, datos y tests | Árbol de arriba; siempre `application/` y `domain/`, más la capa de UI o adaptador que corresponda; nada suelto en la raíz salvo `index.ts` | `arquitectura.test.ts` › «regla 1» |
 | 2. Lógica pura; efectos en el borde | `listarHistorial.ts` recibe `IHistorialRepository`; sin `next/`, `mssql`, `fetch` | «regla 2» (escanea imports de `application/` y `domain/`) |
 | 3. Buscar antes de crear | Se reutilizaron `fechas.ts` (`hoyEnZona`, `diasEntre`, `formatoCorto`) y `crmUi.ts` (`MEDIO_ESTILO`); no se creó ningún helper | Revisión del diff: cero archivos nuevos salvo `index.ts` y `ports.ts` |
 | 4. Regla de tres | El único tipo nuevo es un `Pick`; sin adaptador propio | Revisión del diff |
-| 5. No importar internos de otra feature | `DetallePanel`, `DetalleVista` y la ruta importan `@/features/crm/historial` | «regla 5» (toda importación que caiga dentro de una feature debe ser su `index.ts`) |
+| 5. No importar internos de otra feature | `DetallePanel`, `DetalleVista` y la ruta importan `@/features/crm/historial` | «regla 5» escanea **todo** `src/`: cualquier importación que caiga dentro de una feature debe ser su `index.ts`; independiente de la plataforma (`path.isAbsolute`) |
 | 6. Test primero | ROJO: tests de la feature + arquitectura contra una carpeta inexistente; VERDE tras `git mv` | Historia de git del commit `efc8db2` |
 | 7. No reescribir lo que funciona | `git mv` de 4 archivos; solo cambiaron imports y la inyección del puerto | `git show efc8db2 --stat` |
 | 8. Actualizar el catálogo | Entradas de `HistorialContactos` y `useHistorial` con la ruta nueva + esta convención | `docs/crm-catalogo.md` |
@@ -73,7 +73,7 @@ La ruta (`route.ts`, 22 líneas) hace los cuatro efectos y nada más: sessión c
 | Archivo | Cubre | Por qué está ahí |
 |---|---|---|
 | `listarHistorial.test.ts` | Orden descendente con `idOportunidad`, lista vacía, `EmpresaNotFoundError` | Es el test del caso de uso; se movió desde `sugerencia.test.ts`, donde vivía fuera de lugar |
-| `useHistorial.test.tsx` | URL exacta, cuerpo sin array → `error`, respuesta de una clave vieja descartada | Solo lo que el suite del tablero no fija (regla 4: no duplicar) |
+| `useHistorial.test.tsx` | URL exacta, cuerpo sin array → `error`, red que rechaza → `error`, respuesta de una clave vieja descartada | Solo lo que el suite del tablero no fija a nivel unitario (regla 4: no duplicar) |
 | `route.test.ts` | 200 con el orden del repositorio, vacío, 404, 401, 500 sin filtrar la causa | Es el test del borde de **esta** feature; se movió desde `src/app/api/.../__tests__` |
 | `CrmBoard.historial.test.tsx` (fuera, en el consumidor) | Carga, «Historial (N)», vacío, error + Reintentar, recarga por `updatedAt`, fechas en Lima | Sigue siendo el test de integración a través del tablero; no se duplica |
 
@@ -81,7 +81,7 @@ La ruta (`route.ts`, 22 líneas) hace los cuatro efectos y nada más: sessión c
 
 ## Checklist para cerrar una feature nueva
 
-- [ ] La carpeta tiene `index.ts`, al menos una capa (`application/`, `domain/`, `presentation/`, `infrastructure/`) y `__tests__/` con tests; nada suelto en la raíz.
+- [ ] La carpeta tiene `index.ts`, `application/` y `domain/` (la lógica y su puerto) más la capa de UI o adaptador que corresponda, y `__tests__/` con tests; nada suelto en la raíz.
 - [ ] `application/` y `domain/` no importan `next/`, `react`, `mssql`, `infrastructure/`, `presentation/` ni usan `fetch`.
 - [ ] Ningún archivo de otra feature (ni del módulo) importa un interno: solo `@/features/crm/<feature>`.
 - [ ] La lógica se probó primero (ROJO → VERDE); el borde (ruta y hook) no tiene reglas de negocio.
@@ -93,7 +93,7 @@ La ruta (`route.ts`, 22 líneas) hace los cuatro efectos y nada más: sessión c
 
 - El resto del módulo sigue organizado por capas (`application/`, `presentation/components/`, …); `configuracion` es un híbrido (subcarpetas por feature dentro de cada capa). Migrar otras features es trabajo aparte (regla 7); esta plantilla es el destino, no una orden de reescribir.
 - `useHistorial` solo comprueba que `interacciones` sea un array; no valida la forma de cada `Interaccion` (deuda preexistente, se propone aparte).
-- El test de arquitectura es deliberadamente simple (regex sobre especificadores de import); no reemplaza una revisión de dependencias con `dependency-cruiser` si el módulo crece.
+- El test de arquitectura es deliberadamente simple (regex sobre especificadores de import `from`/`import`/`import()`, sin `require`) pero escanea **todo** `src/` y usa `path.isAbsolute`, así que corre igual en Linux y en Windows; no reemplaza una revisión de dependencias con `dependency-cruiser` si el módulo crece.
 
 ## Siguiente paso
 

@@ -7,7 +7,7 @@ import { useHistorial } from '@/features/crm/historial';
 /** Only what the board suite (CrmBoard.historial.test.tsx) does not pin at the unit level. */
 
 const URL_HISTORIAL = '/api/crm/empresas/e-1/historial';
-const fila = (id: number): Interaccion => ({
+const interaccion = (id: number): Interaccion => ({
   idInteraccion: id,
   idEmpresa: 'e-1',
   idOportunidad: null,
@@ -60,14 +60,23 @@ describe('useHistorial', () => {
     const { result } = renderHook(() => useHistorial('e-1', 'v1'));
     expect(result.current.estado).toBe('cargando');
     expect(pendientes.map((p) => p.url)).toEqual([URL_HISTORIAL]);
-    await responder(pendientes[0], 200, { success: true, interacciones: [fila(2), fila(1)] });
-    expect(result.current).toMatchObject({ estado: 'listo', interacciones: [fila(2), fila(1)] });
+    await responder(pendientes[0], 200, { success: true, interacciones: [interaccion(2), interaccion(1)] });
+    expect(result.current).toMatchObject({ estado: 'listo', interacciones: [interaccion(2), interaccion(1)] });
   });
 
   it('answers error when the body carries no interacciones array', async () => {
     const pendientes = stubFetch();
     const { result } = renderHook(() => useHistorial('e-1', 'v1'));
     await responder(pendientes[0], 200, { success: true });
+    expect(result.current.estado).toBe('error');
+  });
+
+  it('answers error when the network rejects the request', async () => {
+    const pendientes = stubFetch();
+    const { result } = renderHook(() => useHistorial('e-1', 'v1'));
+    await act(async () => {
+      pendientes[0]!.rechazar(new Error('offline'));
+    });
     expect(result.current.estado).toBe('error');
   });
 
@@ -80,10 +89,10 @@ describe('useHistorial', () => {
     expect(result.current.estado).toBe('cargando');
     expect(pendientes).toHaveLength(2);
 
-    await responder(pendientes[1], 200, { success: true, interacciones: [fila(9)] });
-    expect(result.current).toMatchObject({ estado: 'listo', interacciones: [fila(9)] });
+    await responder(pendientes[1], 200, { success: true, interacciones: [interaccion(9)] });
+    expect(result.current).toMatchObject({ estado: 'listo', interacciones: [interaccion(9)] });
 
-    await responder(pendientes[0], 200, { success: true, interacciones: [fila(1)] });
-    expect(result.current).toMatchObject({ estado: 'listo', interacciones: [fila(9)] });
+    await responder(pendientes[0], 200, { success: true, interacciones: [interaccion(1)] });
+    expect(result.current).toMatchObject({ estado: 'listo', interacciones: [interaccion(9)] });
   });
 });

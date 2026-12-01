@@ -4,7 +4,7 @@ import { NOW, empresa, makeFakeRepo } from '@/features/crm/application/__tests__
 import { ListarHistorialUseCase } from '@/features/crm/historial';
 
 describe('ListarHistorialUseCase — historial con idOportunidad', () => {
-  const fila = (id: number, idEmpresa = 'e-1', idOportunidad: string | null = null) => ({
+  const filaRepo = (id: number, idEmpresa = 'e-1', idOportunidad: string | null = null) => ({
     idInteraccion: id, idEmpresa, idOportunidad, fecha: NOW, idUsuario: 'u-1', nombreUsuario: 'Scott',
     direccion: 'saliente' as const, medio: 'llamada' as const, medioOtro: null,
     resultado: 'conversamos' as const, resumen: `r${id}`,
@@ -13,7 +13,7 @@ describe('ListarHistorialUseCase — historial con idOportunidad', () => {
   it('returns the history of the empresa, newest first, carrying the linked oportunidad', async () => {
     const repo = makeFakeRepo(
       [empresa(), empresa({ idEmpresa: 'e-2', ruc: '20600000001' })],
-      [fila(1, 'e-1', 'o-1'), fila(3, 'e-1'), fila(2, 'e-1', 'o-2'), fila(9, 'e-2')],
+      [filaRepo(1, 'e-1', 'o-1'), filaRepo(3, 'e-1'), filaRepo(2, 'e-1', 'o-2'), filaRepo(9, 'e-2')],
     );
     const lista = await new ListarHistorialUseCase(repo.empresaRepo).execute('e-1');
     expect(lista.map((i) => [i.idInteraccion, i.idOportunidad])).toEqual([[3, null], [2, 'o-2'], [1, 'o-1']]);
