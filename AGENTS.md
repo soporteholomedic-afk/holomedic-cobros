@@ -174,6 +174,17 @@ El proxy (`src/proxy.ts`) evalúa toda navegación a rutas internas con 4 result
 | No logueado | Redirige a `/auth/login?redirect=<ruta>` (APIs: 401 JSON) |
 | Logueado pero sin permiso | Redirige a `/auth/denegado?permiso=<permiso>&label=<label>&ruta=<ruta>` (APIs: 403 JSON) |
 
+## Arquitectura CRM
+
+1. **Organización por funcionalidad**: cada feature en su carpeta con UI, lógica, datos y tests juntos.
+2. **La lógica de negocio va en funciones puras** sin dependencias de framework, base de datos ni red; los efectos van en el borde.
+3. **Antes de crear cualquier componente, función o tipo**, busca en `docs/crm-catalogo.md` y en el código; si existe algo similar, reúsalo o extiéndelo.
+4. **Regla de tres**: no crees abstracciones compartidas hasta la tercera repetición.
+5. **Una feature no importa internos de otra**; solo usa lo público o lo compartido.
+6. **Todo cambio de lógica lleva test primero.**
+7. **No reescribas código que funciona si la tarea no lo pide**; propón la mejora aparte.
+8. **Al terminar, actualiza `docs/crm-catalogo.md`** si agregaste algo reutilizable.
+
 ## External Workspace Permissions
 
 By explicit user instruction, this agent is permitted to read and write outside the default project root at the following paths:
